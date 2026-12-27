@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Olist E-commerce Intelligence</title>
+<meta name="claude:search" content="Interactive e-commerce business intelligence dashboard on the public Olist Brazilian marketplace data. Filter by period and state to explore revenue, RFM customer segments, cohort retention, product categories, delivery delays and recommendations.">
+<style>
+:root{--bg:#f4f4f1;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--mute:#7a7974;--line:#e4e3de;--s1:#2a78d6;--rgb:42,120,214}
+@media(prefers-color-scheme:dark){:root{--bg:#111110;--card:#1a1a19;--ink:#fff;--ink2:#c3c2b7;--mute:#989790;--line:#2f2f2c;--s1:#3987e5;--rgb:57,135,229}}
+:root[data-theme="light"]{--bg:#f4f4f1;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--mute:#7a7974;--line:#e4e3de;--s1:#2a78d6;--rgb:42,120,214}
+:root[data-theme="dark"]{--bg:#111110;--card:#1a1a19;--ink:#fff;--ink2:#c3c2b7;--mute:#989790;--line:#2f2f2c;--s1:#3987e5;--rgb:57,135,229}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:auto;padding:24px 16px 48px}h1{font-size:24px;margin:0}h2{font-size:15px;margin:0 0 2px}
+.sub{color:var(--ink2);margin:2px 0 0}.note{color:var(--mute);font-size:12px;margin:0 0 12px}
+.bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:18px 0 12px}
+select,button{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+nav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:16px}
+nav button{border:0;background:none;border-bottom:2px solid transparent;border-radius:0;color:var(--ink2);cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--s1);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}.wide{grid-column:1/-1}
+.kpi b{display:block;font-size:26px;font-weight:600}.kpi span{color:var(--ink2)}.kpi small{display:block;color:var(--mute)}
+.row{display:grid;grid-template-columns:minmax(90px,200px) 1fr 90px;gap:8px;align-items:center;padding:3px 0}
+.row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
+.row i{display:block;height:14px;background:var(--s1);border-radius:0 4px 4px 0;min-width:1px}.row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{color:var(--ink2);font-weight:600}
+th:first-child,td:first-child{text-align:left}td.wrap{white-space:normal;text-align:left;min-width:200px}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--mute);font-size:11px}
+details{margin-top:8px}summary{cursor:pointer;color:var(--mute);font-size:12px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 9px;border-radius:6px;font-size:12px;display:none;z-index:9}
+ol li{margin-bottom:10px}footer{margin-top:24px;color:var(--mute);font-size:12px}
+td:last-child span[style*="min-width"]{text-align:left}
+</style>
+</head>
+<body>
+<main>
+<h1>Olist E-commerce Intelligence</h1>
+<p class="sub">Revenue, customers, products and delivery for a Brazilian marketplace. Delivered orders, Jan 2017 to Aug 2018.</p>
+<div class="bar">
+<label>Period <select id="period"><option value="all">Jan 2017 – Aug 2018</option><option value="2018">Jan – Aug 2018</option><option value="2017ytd">Jan – Aug 2017</option><option value="2017">Full year 2017</option></select></label>
+<label>State <select id="state"><option value="">All states</option></select></label>
+</div>
+<nav id="tabs" role="tablist"></nav>
+<div id="view"></div>
+<footer>Data: <a href="https://github.com/olist/work-at-olist-data" style="color:inherit">Olist public dataset</a>. Revenue is item price in Brazilian reais (R$), freight excluded. The data has no cost field, so profit is not reported. Portfolio project, not affiliated with Olist.</footer>
+</main>
+<div id="tip"></div>
+<script>
+const D=__DATA__;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=v=>Math.round(v).toLocaleString('en-US');
+const money=v=>'R$ '+(v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e4?(v/1e3).toFixed(1)+'K':num(v));
+const pct=(v,d=1)=>isFinite(v)?(v*100).toFixed(d)+'%':'–';
+const name=s=>s.replace(/_/g,' ');
+const months=[...new Set(D.cube.map(r=>r[0]))].sort();
+const inPeriod=(m,p)=>p==='all'||(p==='2017'&&m<'2018')||(p==='2018'&&m>='2018')||(p==='2017ytd'&&m<='2017-08');
+const sel=()=>({p:$('#period').value,s:$('#state').value});
+const filt=(rows)=>{const{p,s}=sel();return rows.filter(r=>inPeriod(r[0],p)&&(!s||r[1]===s))};
+function group(rows,key,cols){const m=new Map();for(const r of rows){const k=key(r);let a=m.get(k);if(!a)m.set(k,a=cols.map(()=>0));cols.forEach((c,i)=>a[i]+=r[c])}return m}
+const sum=(rows,c)=>rows.reduce((a,r)=>a+r[c],0);
+const kpi=(l,v,n='')=>`<div class="card kpi"><span>${l}</span><b>${v}</b><small>${n}</small></div>`;
+const table=(h,rows)=>`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const card=(title,note,body,wide)=>`<section class="card${wide?' wide':''}"><h2>${title}</h2><p class="note">${note}</p>${body}</section>`;
+function hbars(items,fmt){const max=Math.max(...items.map(i=>i[1]),1e-9);return items.map(([l,v,t])=>`<div class="row" data-tip="${esc(t||l+': '+fmt(v))}"><span>${esc(l)}</span><span><i style="width:${v/max*100}%"></i></span><em>${fmt(v)}</em></div>`).join('')||'<p>No data for this selection.</p>'}
+function columns(labels,vals,fmt){const narrow=innerWidth<600,W=narrow?360:1060,H=260,L=72,B=26,T=10,max=Math.max(...vals,1),step=10**Math.floor(Math.log10(max)),nice=Math.ceil(max/step)*step,w=(W-L)/labels.length,y=v=>T+(H-T-B)*(1-v/nice);
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly values">`;
+ for(let i=0;i<=4;i++){const v=nice*i/4;s+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`}
+ labels.forEach((m,i)=>{const x=L+i*w+2,bw=w-4,top=y(vals[i]),h=H-B-top,r=Math.min(4,h);
+  s+=`<path fill="var(--s1)" d="M${x} ${H-B}V${top+r}q0 ${-r} ${r} ${-r}H${x+bw-r}q${r} 0 ${r} ${r}V${H-B}z"/><rect data-tip="${m}: ${fmt(vals[i])}" x="${x-2}" y="${T}" width="${w}" height="${H-T-B}" fill="transparent"/>`;
+  if(i%(narrow?Math.ceil(labels.length/4):labels.length<=12?1:2)==0)s+=`<text x="${x+bw/2}" y="${H-8}" text-anchor="middle">${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m.slice(5)-1]} ${m.slice(2,4)}</text>`});
+ return s+'</svg>'}
+
+const TABS={
+Overview(){const c=filt(D.cube),o=sum(c,2),rev=sum(c,3),by=group(c,r=>r[0],[3,2]),ms=months.filter(m=>by.has(m)),y=D.yoy;
+ return `<div class="kpis">${kpi('Revenue',money(rev),'Freight extra: '+money(sum(c,4)))}${kpi('Orders',num(o))}${kpi('Average order value',money(o?rev/o:0))}${kpi('Late deliveries',pct(sum(c,5)/sum(c,6)),'after promised date')}${kpi('Average review',(sum(c,7)/sum(c,8)).toFixed(2)+' / 5')}</div><div class="grid">
+ ${card('Monthly revenue','Follows both filters',columns(ms,ms.map(m=>by.get(m)[0]),money)+`<details><summary>View data</summary>${table(['Month','Revenue','Orders','AOV'],ms.map(m=>[m,money(by.get(m)[0]),num(by.get(m)[1]),money(by.get(m)[0]/by.get(m)[1])]))}</details>`,1)}
+ ${card('Why revenue changed','All states, Jan–Aug 2018 against Jan–Aug 2017',table(['Driver','Effect'],[['Jan–Aug 2017 revenue',money(y.revenue_2017)],['From more orders',money(y.from_orders)],['From change in order value',money(y.from_aov)],['Jan–Aug 2018 revenue',money(y.revenue_2018)]])+`<p>Revenue rose ${pct(y.growth,0)}. Orders went from ${num(y.orders_2017)} to ${num(y.orders_2018)} while average order value barely moved, so growth came from volume.</p>`)}
+ ${card('What to watch','Full window','<p>Monthly revenue has stopped climbing: from January to August 2018 it stayed roughly between R$ 0.8M and R$ 1.0M. With very few repeat buyers, further growth depends on finding new customers every month.</p>')}</div>`},
+Customers(){const{s}=sel(),rows=D.seg.filter(r=>!s||r[0]===s),g=[...group(rows,r=>r[1],[2,3,4,5])].sort((a,b)=>b[1][1]-a[1][1]),C=sum(rows,2),R=sum(rows,3);
+ const max=Math.max(...D.cohorts.flatMap(r=>r.slice(2).filter(v=>v!=null)));
+ return `<p class="note">Customer views use the full window and follow the state filter only.</p><div class="kpis">${kpi('Customers',num(C))}${kpi('Repeat purchase rate',pct(sum(rows,4)/C),'2 or more orders')}${kpi('Inactive',pct(sum(rows,5)/C),'no order in 180+ days')}${kpi('Returned within 180 days',pct(D.repeat.returned_within_180d),'all states, mature cohorts')}</div><div class="grid">
+ ${card('Revenue by RFM segment','Recency and monetary are quintiles; frequency is 1, 2 or 3+',hbars(g.map(([k,v])=>[k,v[1],`${k}: ${num(v[0])} customers, ${money(v[1])}`]),money),1)}
+ ${card('Segments and next action','',table(['Segment','Customers','Revenue share','Spend per customer','Suggested action'],g.map(([k,v])=>[k,num(v[0]),pct(v[1]/R),money(v[1]/v[0]),`<span style="white-space:normal;display:inline-block;min-width:220px;text-align:left">${esc(D.actions[k])}</span>`])),1)}
+ ${card('Cohort retention','All states. Share of each first-purchase month that ordered again in month +1 to +6. Blank = not yet observable',table(['Cohort','Customers','+1','+2','+3','+4','+5','+6'],D.cohorts.map(r=>[r[0],num(r[1]),...r.slice(2).map(v=>v==null?'':`<span style="display:block;margin:-4px -6px;padding:2px 6px;border-radius:3px;background:rgba(var(--rgb),${(v/max*.55).toFixed(2)})">${pct(v,2)}</span>`)])),1)}</div>`},
+'Products & regions'(){const c=filt(D.cats),g=[...group(c,r=>r[2],[3,4])].sort((a,b)=>b[1][0]-a[1][0]),T=sum(c,3);
+ const{p,s}=sel(),st=[...group(D.cube.filter(r=>inPeriod(r[0],p)),r=>r[1],[2,3,4,5,6,7,8])].sort((a,b)=>b[1][1]-a[1][1]);
+ return `<div class="grid">${card('Top 12 categories by revenue',`${g.length} categories sold in this selection`,hbars(g.slice(0,12).map(([k,v])=>[name(k),v[0],`${name(k)}: ${money(v[0])}, ${pct(v[0]/T)} of revenue, ${num(v[1])} items`]),money))}
+ ${card('Top 10 states by revenue','Period filter only, so states can be compared',hbars(st.slice(0,10).map(([k,v])=>[k,v[1],`${k}: ${money(v[1])}, ${num(v[0])} orders`]),money))}
+ ${card('All states','Follows the period filter; selected state is marked',table(['State','Orders','Revenue','AOV','Freight / revenue','Late','Review'],st.map(([k,v])=>[k===s?`<b>▶ ${k}</b>`:k,num(v[0]),money(v[1]),money(v[1]/v[0]),pct(v[2]/v[1]),pct(v[3]/v[4]),(v[5]/v[6]).toFixed(2)])),1)}
+ ${card('All categories','',`<details><summary>View data</summary>${table(['Category','Revenue','Share','Items'],g.map(([k,v])=>[name(k),money(v[0]),pct(v[0]/T),num(v[1])]))}</details>`,1)}</div>`},
+Delivery(){const d=filt(D.deliv),g=group(d,r=>r[2],[3,4,5]),L=['On time or early','1–3 days late','4–7 days late','8+ days late'],have=[0,1,2,3].filter(i=>g.has(i)),l=D.late;
+ return `<div class="grid">${card('Low reviews (1–2 stars) by delivery delay','Follows both filters',hbars(have.map(i=>[L[i],g.get(i)[1]/g.get(i)[0],`${L[i]}: ${num(g.get(i)[0])} reviewed orders`]),v=>pct(v)))}
+ ${card('Detail','',table(['Delivery','Reviewed orders','Average review','Low reviews'],have.map(i=>{const v=g.get(i);return[L[i],num(v[0]),(v[2]/v[0]).toFixed(2),pct(v[1]/v[0])]})))}
+ ${card('How strong is this?','All states, full window',`<p>${pct(l.low_rate_late)} of late orders got a low review against ${pct(l.low_rate_on_time)} of on-time ones: a gap of ${(l.diff*100).toFixed(1)} points (95% interval ${(l.ci_low*100).toFixed(1)} to ${(l.ci_high*100).toFixed(1)}). This is observational data, so it shows a strong association, not proof that delay is the only cause.</p>`,1)}</div>`},
+Actions(){const r=D.repeat;return card('Recommendations','Based on the full window',`<ol>
+<li><b>Fix late delivery first.</b> Late orders are far more likely to get 1–2 stars. Review carrier performance and promised dates in the states with the highest late rates (see Products &amp; regions). Track: late rate, low-review rate.</li>
+<li><b>Build a second-purchase journey.</b> Only ${pct(r.repeat_rate)} of customers ever ordered twice. Contact recent high-spend buyers within 30 days of delivery. Track: 90-day return rate against a holdout group (today ${pct(r.returned_within_90d,2)}).</li>
+<li><b>Test win-back on lapsed high-value customers.</b> They spent well once and have gone quiet. Run a small controlled test before any broad discount. Track: incremental orders minus campaign cost.</li>
+<li><b>Plan capacity before peaks.</b> Late rate jumped in November 2017 and again in February–March 2018. Agree carrier capacity ahead of campaigns.</li>
+<li><b>Collect cost data.</b> Without product cost, commission and marketing spend, no one can say which customers or products are profitable.</li></ol>`,1)}
+};
+let tab='Overview';
+function render(){$('#tabs').innerHTML=Object.keys(TABS).map(t=>`<button role="tab" aria-selected="${t===tab}" data-tab="${t}">${t}</button>`).join('');$('#view').innerHTML=TABS[tab]()}
+[...new Set(D.cube.map(r=>r[1]))].sort().forEach(s=>$('#state').add(new Option(s,s)));
+$('#tabs').onclick=e=>{const t=e.target.dataset.tab;if(t){tab=t;render()}};
+addEventListener('resize',()=>{if(tab==='Overview')render()});
+$('#period').onchange=$('#state').onchange=render;
+document.addEventListener('pointermove',e=>{const h=e.target.closest&&e.target.closest('[data-tip]'),t=$('#tip');if(!h){t.style.display='none';return}t.textContent=h.dataset.tip;t.style.display='block';t.style.left=Math.min(e.clientX+12,innerWidth-t.offsetWidth-8)+'px';t.style.top=(e.clientY+14)+'px'});
+render();
+</script>
+</body>
+</html>

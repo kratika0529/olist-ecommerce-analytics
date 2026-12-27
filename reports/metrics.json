@@ -1,0 +1,32 @@
+{
+  "repeat": {
+    "customers": 93104,
+    "repeat_customers": 2789,
+    "repeat_rate": 0.02995574841037979,
+    "repeat_rate_distinct_days": 0.021535057570029215,
+    "repeat_revenue_share": 0.05503023647899889,
+    "returned_within_90d": 0.012990470105946866,
+    "returned_within_180d": 0.01984653447595826,
+    "median_days_to_second_day": 74.0
+  },
+  "yoy": {
+    "revenue_2017": 2993456.129999821,
+    "revenue_2018": 7218125.120003158,
+    "growth": 1.4113014544173694,
+    "orders_2017": 21998,
+    "orders_2018": 52783,
+    "aov_2017": 136.07855850531053,
+    "aov_2018": 136.75094481183635,
+    "from_orders": 4189178.4235859844,
+    "from_aov": 35490.56641735251
+  },
+  "late_test": {
+    "low_rate_late": 0.6241768579492004,
+    "low_rate_on_time": 0.0924738175865085,
+    "diff": 0.5317030403626919,
+    "ci_low": 0.5196652897179366,
+    "ci_high": 0.5437407910074472,
+    "n_late": 6378,
+    "n_on_time": 89182
+  }
+}

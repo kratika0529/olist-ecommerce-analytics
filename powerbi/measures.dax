@@ -1,0 +1,20 @@
+// Create each as a measure (Modeling > New measure).
+Revenue = SUM ( fact_items[revenue] )
+Orders = DISTINCTCOUNT ( fact_orders[order_id] )
+AOV = DIVIDE ( SUM ( fact_orders[revenue] ), [Orders] )
+Customers = DISTINCTCOUNT ( fact_orders[customer_id] )
+Repeat Customers =
+    COUNTROWS ( FILTER ( VALUES ( fact_orders[customer_id] ), CALCULATE ( COUNTROWS ( fact_orders ) ) >= 2 ) ) + 0
+Repeat Rate = DIVIDE ( [Repeat Customers], [Customers] )
+Revenue PY = CALCULATE ( [Revenue], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+Revenue YoY % = IF ( NOT ISBLANK ( [Revenue PY] ), DIVIDE ( [Revenue] - [Revenue PY], [Revenue PY] ) )
+Late Rate = AVERAGE ( fact_orders[is_late] )
+Avg Review = AVERAGE ( fact_orders[review_score] )
+// The ISBLANK guard matters: in DAX, BLANK() <= 2 is TRUE.
+Low Review Rate =
+    DIVIDE (
+        COUNTROWS ( FILTER ( fact_orders, NOT ISBLANK ( fact_orders[review_score] ) && fact_orders[review_score] <= 2 ) ),
+        COUNT ( fact_orders[review_score] )
+    )
+Inactive Customers = CALCULATE ( COUNTROWS ( dim_customer ), dim_customer[inactive] = 1 )
+Category Share = DIVIDE ( [Revenue], CALCULATE ( [Revenue], ALLSELECTED ( dim_product[category] ) ) )
